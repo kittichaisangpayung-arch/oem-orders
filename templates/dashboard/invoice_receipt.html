@@ -10,7 +10,8 @@
         <a href="{% url 'dashboard:invoice_detail' invoice.id %}" style="background: #6c757d; color: #fff; padding: 8px 16px; border-radius: 4px; text-decoration: none; margin-left: 8px;">← กลับ Invoice</a>
     </div>
 
-    <!-- PAGE 1: Receipt Document -->
+    {% for page_items in pages %}
+    <!-- PAGE {{ forloop.counter }}: Receipt Document -->
     <div class="invoice-page">
         <!-- Header with Logo -->
         <table style="width: 100%; margin-bottom: 10px;">
@@ -40,7 +41,7 @@
         <!-- Title -->
         <div style="text-align: center; margin: 10px 0;">
             <div style="font-size: 20px; font-weight: bold; border-top: 2px solid #000; border-bottom: 2px solid #000; padding: 6px 0;">
-                ใบเสร็จรับเงิน / RECEIPT
+                ใบเสร็จรับเงิน / RECEIPT {% if forloop.counter > 1 %}(หน้า {{ forloop.counter }}){% endif %}
             </div>
         </div>
 
@@ -80,13 +81,6 @@
                     {% endif %}
                 </td>
             </tr>
-            <tr>
-                <td style="padding: 6px; border-right: 1px solid #000; border-top: 1px solid #000;">
-                    <strong>PO Number:</strong> {{ invoice.po_numbers|default:"-" }}
-                </td>
-                <td style="padding: 6px; border-top: 1px solid #000;">
-                </td>
-            </tr>
         </table>
 
         <!-- Items Table -->
@@ -94,6 +88,7 @@
             <thead>
                 <tr style="background: #e8e8e8;">
                     <th style="border: 1px solid #000; padding: 6px; text-align: center; width: 40px;">ลำดับ / No.</th>
+                    <th style="border: 1px solid #000; padding: 6px; text-align: center; width: 150px;">เลขที่เอกสาร / Document No.</th>
                     <th style="border: 1px solid #000; padding: 6px; text-align: center;">รายการสินค้า / Description</th>
                     <th style="border: 1px solid #000; padding: 6px; text-align: center; width: 80px;">จำนวน / Qty</th>
                     <th style="border: 1px solid #000; padding: 6px; text-align: center; width: 60px;">หน่วย / Unit</th>
@@ -101,9 +96,16 @@
                 </tr>
             </thead>
             <tbody>
-            {% for item in invoice.line_items.all %}
+            {% for item in page_items %}
                 <tr>
                     <td style="border: 1px solid #000; padding: 6px; text-align: center;">{{ item.line_no }}</td>
+                    <td style="border: 1px solid #000; padding: 6px; text-align: center;">
+                        {% if item.external_invoice_number %}
+                            {{ item.external_invoice_number }}
+                        {% else %}
+                            {{ item.delivery_note.dn_number }}
+                        {% endif %}
+                    </td>
                     <td style="border: 1px solid #000; padding: 6px;">
                         <div style="font-size: 10px; line-height: 1.3;">{{ item.description }}</div>
                     </td>
@@ -119,9 +121,10 @@
                 </tr>
             {% endfor %}
             </tbody>
+            {% if forloop.last %}
             <tfoot>
                 <tr style="background: #f5f5f5; font-weight: bold;">
-                    <td colspan="4" style="border: 1px solid #000; padding: 8px; text-align: right; font-size: 12px;">
+                    <td colspan="5" style="border: 1px solid #000; padding: 8px; text-align: right; font-size: 12px;">
                         รวมเงิน (ยังไม่รวม VAT) / Subtotal:
                     </td>
                     <td style="border: 1px solid #000; padding: 8px; text-align: right; font-size: 13px; font-weight: bold;">
@@ -129,45 +132,25 @@
                     </td>
                 </tr>
             </tfoot>
+            {% endif %}
         </table>
 
+        {% if forloop.last %}
         <!-- Notes -->
         <div style="margin: 15px 0; padding: 8px; border: 1px solid #000; min-height: 50px; font-size: 11px;">
             <strong>หมายเหตุ / Remarks:</strong>
             <div style="margin-top: 5px;">{{ invoice.notes|default:"" }}</div>
         </div>
 
-        <!-- Signature Section -->
-        <table style="width: 100%; margin-top: 30px; font-size: 11px;">
-            <tr>
-                <td style="width: 33%; text-align: center; vertical-align: bottom; padding: 0 10px;">
-                    <div style="border-bottom: 1px solid #000; height: 50px; margin-bottom: 5px;"></div>
-                    <div>ผู้จัดเตรียมเอกสาร</div>
-                    <div style="margin-top: 3px;">Prepared By</div>
-                    <div style="margin-top: 8px;">วันที่ / Date: _______________</div>
-                </td>
-                <td style="width: 33%; text-align: center; vertical-align: bottom; padding: 0 10px;">
-                    <div style="border-bottom: 1px solid #000; height: 50px; margin-bottom: 5px;"></div>
-                    <div>ผู้อนุมัติ</div>
-                    <div style="margin-top: 3px;">Approved By</div>
-                    <div style="margin-top: 8px;">วันที่ / Date: _______________</div>
-                </td>
-                <td style="width: 33%; text-align: center; vertical-align: bottom; padding: 0 10px;">
-                    <div style="border-bottom: 1px solid #000; height: 50px; margin-bottom: 5px;"></div>
-                    <div>ผู้รับเงิน</div>
-                    <div style="margin-top: 3px;">Received Payment By</div>
-                    <div style="margin-top: 8px;">วันที่ / Date: _______________</div>
-                </td>
-            </tr>
-        </table>
-
         <!-- Footer -->
-        <div style="margin-top: 20px; text-align: center; font-size: 10px; color: #666; border-top: 1px solid #ddd; padding-top: 10px;">
-            <p style="margin: 0;">*** ขอบคุณที่ชำระเงิน / Thank you for your payment ***</p>
+        <div style="margin-top: 30px; text-align: center; font-size: 10px; color: #666; border-top: 1px solid #ddd; padding-top: 10px;">
+            <p style="margin: 0;">ขอบคุณที่ใช้บริการ / Thank you for your business</p>
         </div>
+        {% endif %}
     </div>
+    {% endfor %}
 
-    <!-- PAGE 2: Financial Summary -->
+    <!-- SUMMARY PAGE: Receipt -->
     <div class="invoice-page page-2">
         <!-- Header with Logo -->
         <table style="width: 100%; margin-bottom: 10px;">
@@ -194,7 +177,7 @@
         <!-- Title -->
         <div style="text-align: center; margin: 15px 0;">
             <div style="font-size: 24px; font-weight: bold; border-top: 2px solid #000; border-bottom: 2px solid #000; padding: 8px 0;">
-                ใบเสร็จรับเงิน / RECEIPT (หน้า 2)
+                ใบเสร็จรับเงิน / RECEIPT (หน้า {{ pages|length|add:1 }})
             </div>
         </div>
 
@@ -257,7 +240,7 @@
             <div style="font-weight: bold; font-size: 13px; margin-bottom: 10px; border-bottom: 1px solid #000; padding-bottom: 5px;">
                 ข้อมูลการชำระเงิน / Payment Information
             </div>
-            <div><strong>ชำระเงินให้กับ:</strong> <strong>{{ company.bank_account_name }}</strong></div>
+            <div><strong>หมายเหตุ:</strong> การโอนเงินไปยังชื่อบัญชี: <strong>{{ company.bank_account_name }}</strong></div>
             <div style="margin-top: 8px;"><strong>เงื่อนไขการชำระเงิน:</strong> {{ invoice.payment_terms }}</div>
             <div style="margin-top: 8px;">
                 <strong>ธนาคาร:</strong> {{ company.bank_name }}<br>
@@ -318,8 +301,11 @@
     .invoice-page {
         padding: 10mm 15mm;
         box-shadow: none;
-        page-break-after: always;
         margin-bottom: 0;
+    }
+
+    .invoice-page:not(:last-child) {
+        page-break-after: always;
     }
 
     nav {

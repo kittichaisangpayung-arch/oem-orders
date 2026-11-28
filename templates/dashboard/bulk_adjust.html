@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}กรอกเคลม/ชดเชยแบบรวม{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>กรอกยอดเคลม / ชดเชย แบบรวม</h2>
+    <p style="color:#666; font-size:13px; margin-top:0;">เลือก Batch และสาขา ระบบจะแสดงสินค้าทั้งหมดของสาขานั้น กรอกยอดเคลมและชดเชยพร้อมกันได้เลย แล้วกดบันทึกครั้งเดียว</p>
+
+    <form method="get" class="filters" style="margin-bottom:16px;">
+        <select name="batch" onchange="this.form.submit()">
+            <option value="">-- เลือก Batch --</option>
+            {% for b in batches %}
+                <option value="{{ b.pk }}" {% if batch_id == b.pk|stringformat:"s" %}selected{% endif %}>
+                    #{{ b.pk }} - {{ b.customer }} ({{ b.uploaded_at|date:"d/m/Y H:i" }})
+                </option>
+            {% endfor %}
+        </select>
+        <select name="store" onchange="this.form.submit()" {% if not store_options %}disabled{% endif %}>
+            <option value="">-- เลือกสาขา --</option>
+            {% for s in store_options %}
+                <option value="{{ s.pk }}" {% if store_id == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">แสดงรายการ</button>
+    </form>
+
+    {% if saved %}
+    <div style="background:#d4edda; color:#155724; padding:10px 14px; border-radius:4px; margin-bottom:14px;">
+        ✓ บันทึกยอดเคลม/ชดเชยเรียบร้อยแล้ว
+    </div>
+    {% endif %}
+
+    {% if batch_id and store_id %}
+        {% if rows %}
+        <form method="post" action="{% url 'dashboard:bulk_adjust' %}">
+            {% csrf_token %}
+            <input type="hidden" name="batch" value="{{ batch_id }}">
+            <input type="hidden" name="store" value="{{ store_id }}">
+            <table style="width:100%; font-size:13px;">
+                <thead style="position:sticky; top:0; z-index:5;">
+                    <tr>
+                        <th class="label" style="background:#2c3e50; color:#fff;">Barcode</th>
+                        <th class="label" style="background:#2c3e50; color:#fff;">รายการสินค้า</th>
+                        <th style="background:#34495e; color:#fff; width:90px;">ยอดสั่ง</th>
+                        <th style="background:#c0392b; color:#fff; width:130px;">เคลม</th>
+                        <th style="background:#27ae60; color:#fff; width:130px;">ชดเชย</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for p in rows %}
+                    <tr style="background: {% cycle '#ffffff' '#f8f9fa' %};">
+                        <td class="label" style="font-family:monospace;">{{ p.barcode }}</td>
+                        <td class="label">{{ p.description }}</td>
+                        <td style="text-align:center; color:#555;">{{ p.ordered_qty|intcomma }}</td>
+                        <td style="text-align:center;">
+                            <input type="number" name="claim_{{ p.id }}" value="{{ p.claimed_qty|default:'' }}" min="0"
+                                   style="width:100px; padding:6px; border:1px solid #e6b0aa; border-radius:4px; text-align:center;"
+                                   placeholder="0">
+                        </td>
+                        <td style="text-align:center;">
+                            <input type="number" name="comp_{{ p.id }}" value="{{ p.compensated_qty|default:'' }}" min="0"
+                                   style="width:100px; padding:6px; border:1px solid #a9dfbf; border-radius:4px; text-align:center;"
+                                   placeholder="0">
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <div style="margin-top:16px; display:flex; gap:12px; align-items:center;">
+                <button type="submit" style="background:#007bff; color:#fff; border:none; padding:10px 24px; border-radius:4px; cursor:pointer; font-size:14px;">
+                    💾 บันทึกทั้งหมด
+                </button>
+                <span style="color:#888; font-size:12px;">เว้นว่างหรือใส่ 0 = ลบยอดเดิมของสินค้านั้น</span>
+            </div>
+        </form>
+        {% else %}
+        <p style="color:#888;">ไม่พบสินค้าของสาขานี้ใน Batch ที่เลือก</p>
+        {% endif %}
+    {% else %}
+        <p style="color:#888;">กรุณาเลือก Batch และสาขาเพื่อเริ่มกรอก</p>
+    {% endif %}
+</div>
+{% endblock %}

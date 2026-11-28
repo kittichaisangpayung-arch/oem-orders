@@ -57,6 +57,10 @@
         <input type="date" name="date_from" value="{{ request.GET.date_from }}">
         <input type="date" name="date_to" value="{{ request.GET.date_to }}">
         <button type="submit">กรอง</button>
+        <a href="{% url 'dashboard:bulk_adjust' %}{% if single_batch_id %}?batch={{ single_batch_id }}{% endif %}"
+           style="background:#8e44ad; color:#fff; padding:6px 14px; border-radius:4px; text-decoration:none; display:inline-block;">
+            ✎ กรอกเคลม/ชดเชยแบบรวม
+        </a>
     </form>
 
     <div style="width: 100%; overflow: visible; position: relative;">

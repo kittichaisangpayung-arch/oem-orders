@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load static %}
+{% load thai_baht %}
+{% load humanize %}
+{% block title %}Delivery Notes - Batch #{{ batch.pk }}{% endblock %}
+{% block content %}
+<div class="dn-container">
+    <div class="no-print" style="margin-bottom: 16px;">
+        <button onclick="window.print()" style="background:#17a2b8; color:#fff; border:none; padding:8px 16px; border-radius:4px; cursor:pointer;">🖨️ พิมพ์ / ดาวน์โหลดทั้ง Batch</button>
+        <a href="{% url 'dashboard:delivery_note_list' %}?batch={{ batch.pk }}" style="background: #6c757d; color: #fff; padding: 8px 16px; border-radius: 4px; text-decoration: none; margin-left: 8px;">← กลับ</a>
+        <span style="margin-left: 12px; color: #666;">Batch #{{ batch.pk }} · {{ documents|length }} ใบส่งสินค้า</span>
+    </div>
+
+    {% for doc in documents %}
+        {% include "dashboard/_delivery_note_doc.html" with dn=doc.dn pages=doc.pages total_quantity=doc.total_quantity %}
+    {% empty %}
+        <div class="no-print" style="padding: 20px; text-align: center; color: #666;">ไม่พบ Delivery Note ใน Batch นี้</div>
+    {% endfor %}
+</div>
+
+<style>
+.dn-container {
+    max-width: 210mm;
+    margin: 0 auto;
+    background: #fff;
+    padding: 20px;
+}
+
+.dn-page {
+    background: #fff;
+    padding: 10mm 15mm;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    margin-bottom: 20px;
+    font-size: 10px;
+}
+
+.page-2 {
+    margin-top: 20px;
+}
+
+@media print {
+    body {
+        margin: 0;
+        padding: 0;
+    }
+
+    .no-print {
+        display: none !important;
+    }
+
+    .dn-container {
+        max-width: 100%;
+        padding: 0;
+    }
+
+    .dn-page {
+        padding: 7mm 15mm;
+        box-shadow: none;
+        margin-bottom: 0;
+        page-break-after: always;
+    }
+
+    .dn-container .dn-page:last-child {
+        page-break-after: avoid;
+    }
+
+    nav {
+        display: none !important;
+    }
+
+    @page {
+        size: A4;
+        margin: 0;
+    }
+}
+</style>
+{% endblock %}

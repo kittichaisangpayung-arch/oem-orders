@@ -798,6 +798,126 @@ def set_compensation(request):
     return redirect(f"{reverse('dashboard:store_matrix')}?batch={batch_id}")
 
 
+@login_required
+def bulk_adjust(request):
+    """Fill claim & compensation quantities for every product of a store in
+    one screen. Pick a batch + store, all products the store ordered in that
+    batch show up with claim/compensation inputs prefilled to current values,
+    and one submit saves them all at once (set semantics: a blank or 0 clears
+    any existing claim/compensation for that product)."""
+    if not staff_required(request.user):
+        return render(request, "claims/forbidden.html", status=403)
+
+    batches = PurchaseOrderBatch.objects.order_by("-uploaded_at")[:30]
+    batch_id = request.POST.get("batch") if request.method == "POST" else request.GET.get("batch")
+    store_id = request.POST.get("store") if request.method == "POST" else request.GET.get("store")
+
+    # Stores available for the selected batch
+    store_options = []
+    if batch_id:
+        store_options = list(
+            Store.objects.filter(
+                purchase_orders__batch_id=batch_id
+            ).distinct().order_by("name")
+        )
+
+    if request.method == "POST" and batch_id and store_id:
+        po = PurchaseOrder.objects.filter(batch_id=batch_id, store_id=store_id).first()
+        if po:
+            for key, value in request.POST.items():
+                if key.startswith("claim_"):
+                    model, kind = Claim, "claim"
+                elif key.startswith("comp_"):
+                    model, kind = Compensation, "comp"
+                else:
+                    continue
+
+                product_id = key.split("_", 1)[1]
+                try:
+                    qty = int(value) if value.strip() else 0
+                except (ValueError, AttributeError):
+                    continue
+
+                model.objects.filter(
+                    purchase_order__batch_id=batch_id,
+                    store_id=store_id,
+                    product_id=product_id,
+                ).delete()
+                if qty > 0:
+                    model.objects.create(
+                        purchase_order=po,
+                        store_id=store_id,
+                        product_id=product_id,
+                        qty=qty,
+                        note=f"Bulk adjust from store (batch #{batch_id})",
+                        created_by=request.user,
+                    )
+        return redirect(f"{reverse('dashboard:bulk_adjust')}?batch={batch_id}&store={store_id}&saved=1")
+
+    # Build product rows for the selected batch + store
+    rows = []
+    if batch_id and store_id:
+        line_qs = (
+            POLineItem.objects.filter(
+                purchase_order__batch_id=batch_id,
+                purchase_order__store_id=store_id,
+            )
+            .values("product__id", "product__barcode", "product__description", "product__sort_rank")
+            .annotate(ordered_qty=Sum("qty2"))
+        )
+        product_map = {}
+        for r in line_qs:
+            product_map[r["product__id"]] = {
+                "id": r["product__id"],
+                "barcode": r["product__barcode"] or "",
+                "description": r["product__description"] or "",
+                "sort_rank": r["product__sort_rank"],
+                "ordered_qty": r["ordered_qty"] or 0,
+            }
+
+        claimed = {
+            r["product_id"]: r["total"]
+            for r in Claim.objects.filter(
+                purchase_order__batch_id=batch_id, store_id=store_id
+            ).values("product_id").annotate(total=Sum("qty"))
+        }
+        compensated = {
+            r["product_id"]: r["total"]
+            for r in Compensation.objects.filter(
+                purchase_order__batch_id=batch_id, store_id=store_id
+            ).values("product_id").annotate(total=Sum("qty"))
+        }
+
+        # Products that only have a claim/compensation (never ordered) still show
+        for pid in set(claimed) | set(compensated):
+            if pid not in product_map:
+                product = Product.objects.filter(pk=pid).first()
+                if product:
+                    product_map[pid] = {
+                        "id": pid,
+                        "barcode": product.barcode or "",
+                        "description": product.description or "",
+                        "sort_rank": product.sort_rank,
+                        "ordered_qty": 0,
+                    }
+
+        for pid, p in product_map.items():
+            p["claimed_qty"] = claimed.get(pid, 0)
+            p["compensated_qty"] = compensated.get(pid, 0)
+            rows.append(p)
+
+        rows.sort(key=lambda p: (p["sort_rank"] is None, p["sort_rank"] or 0, p["barcode"]))
+
+    context = {
+        "batches": batches,
+        "store_options": store_options,
+        "rows": rows,
+        "batch_id": batch_id or "",
+        "store_id": store_id or "",
+        "saved": request.GET.get("saved") == "1",
+    }
+    return render(request, "dashboard/bulk_adjust.html", context)
+
 
 @login_required
 def factory_summary(request):
@@ -1667,6 +1787,40 @@ def delivery_note_detail(request, dn_id):
     return render(request, "dashboard/delivery_note_detail.html", context)
 
 
+def _dn_print_context(dn):
+    """Build per-DN context (pages of 5 items + total quantity) for printing."""
+    items = list(dn.items.all())
+    items_per_page = 5
+    pages = [items[i:i + items_per_page] for i in range(0, len(items), items_per_page)]
+    return {
+        "dn": dn,
+        "pages": pages,
+        "total_quantity": sum(item.quantity for item in items),
+    }
+
+
+def delivery_note_batch_print(request, batch_id):
+    """Print/download every delivery note in a batch as one document."""
+    from apps.core.models import CompanyProfile
+
+    batch = get_object_or_404(PurchaseOrderBatch, pk=batch_id)
+    dns = (
+        DeliveryNote.objects.filter(batch=batch)
+        .select_related("store", "store__customer", "batch", "created_by")
+        .prefetch_related("items__product")
+        .order_by("store__name", "dn_number")
+    )
+
+    documents = [_dn_print_context(dn) for dn in dns]
+
+    context = {
+        "batch": batch,
+        "documents": documents,
+        "company": CompanyProfile.get_active(),
+    }
+    return render(request, "dashboard/delivery_note_batch_print.html", context)
+
+
 @login_required
 def confirm_delivery_note(request, dn_id):
     """Confirm a delivery note"""
@@ -2244,13 +2398,23 @@ def invoice_receipt(request, invoice_id):
     # Get company profile
     company = CompanyProfile.get_active()
 
+    line_items = list(invoice.line_items.all())
+
     # Calculate total quantity
-    total_quantity = sum(item.quantity for item in invoice.line_items.all())
+    total_quantity = sum(item.quantity for item in line_items)
+
+    # Paginate items - 10 per page (same layout as billing statement)
+    items_per_page = 10
+    pages = [
+        line_items[i:i + items_per_page]
+        for i in range(0, len(line_items), items_per_page)
+    ] or [[]]
 
     context = {
         "invoice": invoice,
         "company": company,
         "total_quantity": total_quantity,
+        "pages": pages,
     }
     return render(request, "dashboard/invoice_receipt.html", context)
 
