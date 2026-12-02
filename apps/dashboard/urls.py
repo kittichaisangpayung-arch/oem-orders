@@ -13,6 +13,7 @@ urlpatterns = [
     path("production/", views.production_summary, name="production"),
     path("stores/", views.store_matrix, name="store_matrix"),
     path("stores/override/", views.set_override, name="set_override"),
+    path("stores/add-line/", views.add_po_line_inline, name="add_po_line"),
     path("stores/add-claim/", views.add_claim_inline, name="add_claim_inline"),
     path("stores/add-compensation/", views.add_compensation_inline, name="add_compensation_inline"),
     path("stores/set-claim/", views.set_claim, name="set_claim"),

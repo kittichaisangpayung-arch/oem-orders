@@ -1,9 +1,9 @@
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from datetime import datetime, timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum, Count, Q
+from django.db.models import Sum, Count, Q, Max
 from django.http import HttpResponse
 from django.shortcuts import redirect, render, get_object_or_404
 from django.urls import reverse
@@ -594,6 +594,15 @@ def store_matrix(request):
         "single_batch_id": single_batch_id,
         "can_override": bool(single_batch_id) and staff_required(request.user),
     }
+
+    # "Add missing PO line" form: same rule as inline edits (staff + one batch).
+    context["can_add_line"] = context["can_override"]
+    if context["can_add_line"] and selected_customer:
+        context["add_stores"] = Store.objects.filter(
+            customer=selected_customer, is_active=True
+        ).order_by("name")
+        context["add_products"] = Product.objects.filter(is_active=True)
+
     return render(request, "dashboard/store_matrix.html", context)
 
 
@@ -616,6 +625,59 @@ def set_override(request):
         )
 
     return redirect(f"{reverse('dashboard:store_matrix')}?batch={batch_id}")
+
+
+@login_required
+def add_po_line_inline(request):
+    """Add a PO line the parser missed for one batch + store, so it shows up
+    on the store matrix and flows into that store's delivery note like any
+    ordered line."""
+    if request.method != "POST" or not staff_required(request.user):
+        return render(request, "claims/forbidden.html", status=403)
+
+    batch = get_object_or_404(PurchaseOrderBatch, pk=request.POST.get("batch"))
+    store = get_object_or_404(Store, pk=request.POST.get("store"))
+    product = get_object_or_404(Product, pk=request.POST.get("product"))
+
+    if store.customer_id != batch.customer_id:
+        return render(request, "claims/forbidden.html", status=403)
+
+    try:
+        qty2 = int(request.POST.get("qty2") or 0)
+        unit_amount = Decimal(request.POST.get("unit_amount") or "0")
+    except (ValueError, InvalidOperation):
+        return redirect(f"{reverse('dashboard:store_matrix')}?batch={batch.pk}")
+
+    if qty2 <= 0 or unit_amount < 0:
+        return redirect(f"{reverse('dashboard:store_matrix')}?batch={batch.pk}")
+
+    po = PurchaseOrder.objects.filter(batch=batch, store=store).order_by("id").first()
+    if po is None:
+        po = PurchaseOrder.objects.create(
+            batch=batch,
+            customer=batch.customer,
+            store=store,
+            entry_mode=PurchaseOrder.EntryMode.MANUAL,
+            store_code_raw=store.store_code,
+            store_name_raw=store.name,
+            source_filename="manual-add",
+        )
+
+    last_line_no = po.line_items.aggregate(m=Max("line_no"))["m"] or 0
+    POLineItem.objects.create(
+        purchase_order=po,
+        product=product,
+        barcode_raw=product.barcode,
+        description_raw=product.description,
+        uom_raw=product.uom,
+        qty=qty2,
+        qty2=qty2,
+        unit_amount=unit_amount,
+        line_total=Decimal(qty2) * unit_amount,
+        line_no=last_line_no + 1,
+    )
+
+    return redirect(f"{reverse('dashboard:store_matrix')}?batch={batch.pk}")
 
 
 @login_required

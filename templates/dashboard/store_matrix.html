@@ -63,6 +63,49 @@
         </a>
     </form>
 
+    {% if can_add_line %}
+    <details style="margin-bottom:12px; background:#f8f9fa; border:1px solid #dee2e6; border-radius:6px; padding:10px 14px;">
+        <summary style="cursor:pointer; font-weight:600; font-size:12px;">➕ เพิ่มรายการที่สั่งใน PO แต่ไม่ขึ้นในตาราง (เช่น parser ตกหล่น)</summary>
+        <form method="post" action="{% url 'dashboard:add_po_line' %}" style="margin-top:12px; display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
+            {% csrf_token %}
+            <input type="hidden" name="batch" value="{{ single_batch_id }}">
+            <div>
+                <label style="display:block; font-size:11px; font-weight:600; margin-bottom:4px;">สาขา</label>
+                <select name="store" required style="padding:6px; border:1px solid #ccc; border-radius:4px; font-size:12px;">
+                    {% for s in add_stores %}
+                        <option value="{{ s.pk }}">{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label style="display:block; font-size:11px; font-weight:600; margin-bottom:4px;">สินค้า</label>
+                <select name="product" required style="padding:6px; border:1px solid #ccc; border-radius:4px; font-size:12px; min-width:320px;">
+                    {% for p in add_products %}
+                        <option value="{{ p.pk }}">{{ p.barcode }} — {{ p.description }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label style="display:block; font-size:11px; font-weight:600; margin-bottom:4px;">จำนวน</label>
+                <input type="number" name="qty2" min="1" required
+                       style="width:90px; padding:6px; border:1px solid #ccc; border-radius:4px; font-size:12px;">
+            </div>
+            <div>
+                <label style="display:block; font-size:11px; font-weight:600; margin-bottom:4px;">ราคา/ชิ้น</label>
+                <input type="number" name="unit_amount" min="0" step="0.01" value="0"
+                       style="width:110px; padding:6px; border:1px solid #ccc; border-radius:4px; font-size:12px;">
+            </div>
+            <button type="submit"
+                    style="background:#27ae60; color:#fff; border:none; padding:8px 18px; border-radius:4px; cursor:pointer; font-size:12px;">
+                เพิ่มรายการ
+            </button>
+            <span style="color:#888; font-size:11px; max-width:340px;">
+                รายการที่เพิ่มจะขึ้นในตารางข้างบน และถูกนำไปสร้าง Delivery Note ของสาขานั้นเมื่อสร้าง DN จาก Batch นี้
+            </span>
+        </form>
+    </details>
+    {% endif %}
+
     <div style="width: 100%; overflow: visible; position: relative;">
     <table style="width: 100%; white-space: nowrap; font-size: 10px; table-layout: auto;">
         <thead style="position: sticky; top: 0; z-index: 11;">
