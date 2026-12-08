@@ -161,14 +161,14 @@ class ProductListView(StaffRequiredMixin, ListView):
 
 class ProductCreateView(StaffRequiredMixin, CreateView):
     model = Product
-    fields = ["barcode", "description", "uom", "min_order_qty", "sort_rank", "is_active"]
+    fields = ["barcode", "description", "product_group", "uom", "min_order_qty", "unit_cost", "sort_rank", "is_active"]
     template_name = "manage_data/product_form.html"
     success_url = reverse_lazy("manage_data:product_list")
 
 
 class ProductUpdateView(StaffRequiredMixin, UpdateView):
     model = Product
-    fields = ["barcode", "description", "uom", "min_order_qty", "sort_rank", "is_active"]
+    fields = ["barcode", "description", "product_group", "uom", "min_order_qty", "unit_cost", "sort_rank", "is_active"]
     template_name = "manage_data/product_form.html"
     success_url = reverse_lazy("manage_data:product_list")
 
