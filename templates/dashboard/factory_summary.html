@@ -42,7 +42,12 @@
                style="color: #2c3e50; text-decoration: none;">
                 {{ group.group_name }}
             </a>
-            <span style="float: right; color: #0066cc;">ยอดรวม: {{ group.total_qty }} ชิ้น</span>
+            <span style="float: right; color: #0066cc;">
+                ยอดรวม: {{ group.total_qty }} ชิ้น
+                {% if group.total_claim_amount %}
+                    | ยอดเคลม: {{ group.total_claim_amount|floatformat:2 }} บาท
+                {% endif %}
+            </span>
         </h3>
         <table>
             <thead>
@@ -54,9 +59,7 @@
                     <th style="background:#ffe0e0;">เคลม</th>
                     <th style="background:#ffe0e0;">จำนวนเงิน</th>
                     <th style="background:#e0f5e0;">ชดเชย</th>
-                    <th style="background:#e0f5e0;">จำนวนเงิน</th>
                     <th>ยอดผลิตสุทธิ</th>
-                    <th>จำนวนเงินสุทธิ</th>
                 </tr>
             </thead>
             <tbody>
@@ -75,9 +78,7 @@
                     <td style="{% if product.claimed_qty > 0 %}color:#dc3545; font-weight:bold;{% endif %}">{{ product.claimed_qty }}</td>
                     <td style="text-align:right; {% if product.claimed_amount > 0 %}color:#dc3545; font-weight:bold;{% endif %}">{{ product.claimed_amount|floatformat:2 }}</td>
                     <td style="{% if product.compensated_qty > 0 %}color:#22c55e; font-weight:bold;{% endif %}">{{ product.compensated_qty|default:0 }}</td>
-                    <td style="text-align:right; {% if product.compensated_amount > 0 %}color:#22c55e; font-weight:bold;{% endif %}">{{ product.compensated_amount|floatformat:2 }}</td>
                     <td><strong>{{ product.net_qty2 }}</strong></td>
-                    <td style="text-align:right;"><strong>{{ product.net_amount|floatformat:2 }}</strong></td>
                 </tr>
             {% endfor %}
             </tbody>

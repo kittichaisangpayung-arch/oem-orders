@@ -1104,7 +1104,7 @@ def factory_summary(request):
             overrides[(o.product_id, o.store_id)] = o.override_qty
 
     # Calculate totals per product, applying min qty and overrides per store
-    groups_data = defaultdict(lambda: {"products": [], "total_qty": 0, "total_amount": 0})
+    groups_data = defaultdict(lambda: {"products": [], "total_qty": 0, "total_amount": 0, "total_claim_amount": 0})
 
     for pid, p in products.items():
         original_total = 0
@@ -1163,6 +1163,7 @@ def factory_summary(request):
         groups_data[group_name]["products"].append(product_data)
         groups_data[group_name]["total_qty"] += final_net_qty
         groups_data[group_name]["total_amount"] += net_amount
+        groups_data[group_name]["total_claim_amount"] += claimed_amount
 
     # Sort products within each group
     for group_data in groups_data.values():
