@@ -67,6 +67,12 @@
                        style="padding: 8px 20px; background: #17a2b8; color: white; text-decoration: none; border-radius: 4px; display: inline-block;">
                         ⬇ สคริปต์ FlowAccount
                     </a>
+                    <a href="{% url 'dashboard:export_batch_sales_to_sheets' batch_filter %}"
+                       title="ส่งยอดขายแต่ละสาขาจาก Delivery Note ที่ Confirm แล้วไปยัง Google Sheets"
+                       style="padding: 8px 20px; background: #ffc107; color: #000; text-decoration: none; border-radius: 4px; display: inline-block;"
+                       onclick="return confirm('ส่งยอดขายทุกสาขาใน Batch นี้ไปยัง Google Sheets?')">
+                        📊 ส่งยอดไปยัง Sheets
+                    </a>
                 {% endif %}
             </div>
         </div>

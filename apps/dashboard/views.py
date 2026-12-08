@@ -1902,6 +1902,28 @@ def delivery_note_batch_print(request, batch_id):
 
 
 @login_required
+def export_batch_sales_to_sheets(request, batch_id):
+    """Export delivery note sales data for a batch to Google Sheets"""
+    from django.contrib import messages
+    from .google_sheets import export_delivery_notes_to_sheets
+
+    batch = get_object_or_404(PurchaseOrderBatch, pk=batch_id)
+
+    try:
+        result = export_delivery_notes_to_sheets(batch)
+
+        if result['success']:
+            messages.success(request, result['message'])
+        else:
+            messages.error(request, result['message'])
+    except Exception as e:
+        messages.error(request, f'เกิดข้อผิดพลาด: {str(e)}')
+
+    # Redirect back to the referring page or batch list
+    return redirect(request.META.get('HTTP_REFERER', 'dashboard:delivery_note_list'))
+
+
+@login_required
 def confirm_delivery_note(request, dn_id):
     """Confirm a delivery note"""
     if request.method != "POST":
