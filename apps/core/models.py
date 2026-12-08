@@ -128,6 +128,12 @@ class Product(models.Model):
     sort_rank = models.PositiveIntegerField(
         null=True, blank=True, help_text="Display order in dashboards; blank sorts last"
     )
+    unit_cost = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0,
+        help_text="Unit cost for cost calculation (THB)"
+    )
     is_active = models.BooleanField(default=True)
 
     class Meta:

@@ -1024,6 +1024,7 @@ def factory_summary(request):
         "product__product_group",
         "product__min_order_qty",
         "product__image",
+        "product__unit_cost",
         "purchase_order__store__id",
     ).annotate(total_qty2=Sum("qty2"))
 
@@ -1048,6 +1049,7 @@ def factory_summary(request):
                 "product_group": row["product__product_group"],
                 "min_order_qty": row["product__min_order_qty"] or 0,
                 "image": row["product__image"],
+                "unit_cost": row["product__unit_cost"] or 0,
             }
 
         matrix[product_id][store_id] = row["total_qty2"]
@@ -1072,6 +1074,7 @@ def factory_summary(request):
                     "product_group": product.product_group,
                     "min_order_qty": product.min_order_qty or 0,
                     "image": product.image.url if product.image else None,
+                    "unit_cost": product.unit_cost or 0,
                 }
 
     # Check for compensations that create new product/store pairs
@@ -1091,6 +1094,7 @@ def factory_summary(request):
                     "product_group": product.product_group,
                     "min_order_qty": product.min_order_qty or 0,
                     "image": product.image.url if product.image else None,
+                    "unit_cost": product.unit_cost or 0,
                 }
 
     single_batch_id = request.GET.get("batch") or None
@@ -1100,13 +1104,14 @@ def factory_summary(request):
             overrides[(o.product_id, o.store_id)] = o.override_qty
 
     # Calculate totals per product, applying min qty and overrides per store
-    groups_data = defaultdict(lambda: {"products": [], "total_qty": 0})
+    groups_data = defaultdict(lambda: {"products": [], "total_qty": 0, "total_amount": 0})
 
     for pid, p in products.items():
         original_total = 0
         adjusted_order_total = 0  # Order qty with minimum adjustments (NO claims/compensations)
         claimed_total = claimed_by_product.get(pid, 0)
         compensated_total = compensated_by_product.get(pid, 0)
+        unit_cost = p["unit_cost"]
 
         for sid in stores:
             qty = matrix[pid].get(sid, 0)
@@ -1130,6 +1135,12 @@ def factory_summary(request):
         # Final net qty = adjusted order + claims + compensations
         final_net_qty = adjusted_order_total + claimed_total + compensated_total
 
+        # Calculate amounts
+        order_amount = adjusted_order_total * unit_cost
+        claimed_amount = claimed_total * unit_cost
+        compensated_amount = compensated_total * unit_cost
+        net_amount = final_net_qty * unit_cost
+
         group_name = p["product_group"] or "ไม่ระบุกลุ่ม"
 
         product_data = {
@@ -1137,15 +1148,21 @@ def factory_summary(request):
             "barcode": p["barcode"],
             "description": p["description"],
             "image": p["image"],
+            "unit_cost": unit_cost,
             "total_qty2": adjusted_order_total,  # Adjusted order qty (PO only, with minimum)
             "claimed_qty": claimed_total,
             "compensated_qty": compensated_total,
             "net_qty2": final_net_qty,  # Adjusted order + claims + compensations
+            "order_amount": order_amount,
+            "claimed_amount": claimed_amount,
+            "compensated_amount": compensated_amount,
+            "net_amount": net_amount,
         }
 
         groups_data[group_name]["group_name"] = group_name
         groups_data[group_name]["products"].append(product_data)
         groups_data[group_name]["total_qty"] += final_net_qty
+        groups_data[group_name]["total_amount"] += net_amount
 
     # Sort products within each group
     for group_data in groups_data.values():

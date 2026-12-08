@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('dashboard', '0014_merge_20260927_1223'),
+        ('dashboard', '0014_remove_invoice_constraint'),
     ]
 
     operations = [

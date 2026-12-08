@@ -67,11 +67,11 @@ if HAS_SORTABLE:
     @admin.register(Product)
     class ProductAdmin(SortableAdminMixin, admin.ModelAdmin):
         change_list_template = 'admin/change_list.html'  # Use default template instead of adminsortable2
-        list_display = ["image_thumbnail", "barcode", "description", "product_group", "factory", "uom", "min_order_qty", "sort_rank", "is_active"]
+        list_display = ["image_thumbnail", "barcode", "description", "product_group", "factory", "uom", "min_order_qty", "unit_cost", "sort_rank", "is_active"]
         search_fields = ["barcode", "description", "product_group"]
         list_filter = ["product_group", "factory", "is_active"]
         ordering = ["sort_rank", "barcode"]
-        fields = ["barcode", "description", "product_group", "image", "uom", "factory", "min_order_qty", "sort_rank", "is_active"]
+        fields = ["barcode", "description", "product_group", "image", "uom", "factory", "min_order_qty", "unit_cost", "sort_rank", "is_active"]
 
         def image_thumbnail(self, obj):
             if obj.image:
@@ -81,11 +81,11 @@ if HAS_SORTABLE:
 else:
     @admin.register(Product)
     class ProductAdmin(admin.ModelAdmin):
-        list_display = ["image_thumbnail", "barcode", "description", "product_group", "factory", "uom", "min_order_qty", "sort_rank", "is_active"]
+        list_display = ["image_thumbnail", "barcode", "description", "product_group", "factory", "uom", "min_order_qty", "unit_cost", "sort_rank", "is_active"]
         search_fields = ["barcode", "description", "product_group"]
         list_filter = ["product_group", "factory", "is_active"]
         ordering = ["sort_rank", "barcode"]
-        fields = ["barcode", "description", "product_group", "image", "uom", "factory", "min_order_qty", "sort_rank", "is_active"]
+        fields = ["barcode", "description", "product_group", "image", "uom", "factory", "min_order_qty", "unit_cost", "sort_rank", "is_active"]
 
         # Enable autocomplete for this model
         search_fields = ["barcode", "description"]
