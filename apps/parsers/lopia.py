@@ -34,8 +34,8 @@ _RE_FLEX = re.compile(
     r"\d{4}/\d{2}/\d{2}\s+(\d{13})\s+(.+?)\s+([\d\.]+)\s+([\d\.]+)\s+([\d,\.]+)\s+([\d,\.]+)"
 )
 
-# Count expected rows by barcodes
-_RE_ROW_BARCODE = re.compile(r"(?m)^[^\d]*(\d{13})\b")
+# Count expected rows: only lines that start with a delivery date (product lines)
+_RE_ROW_BARCODE = re.compile(r"\d{4}/\d{2}/\d{2}\s+(\d{13})\b")
 
 
 def _to_float(val: str) -> float:
