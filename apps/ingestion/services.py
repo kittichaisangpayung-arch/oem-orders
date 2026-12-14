@@ -5,6 +5,7 @@ POLineItem rows. Unmapped store codes / barcodes are recorded but never
 block ingestion of the rest of the batch (mirrors the old script's tolerant
 "log a warning and continue" behavior for STORE_CODE_MAP / barcode lookups).
 """
+import re
 from dataclasses import dataclass
 
 from apps.core.models import CustomerProduct, Product, Store
@@ -44,6 +45,25 @@ def ingest_batch(batch: PurchaseOrderBatch, uploaded_files) -> list[IngestResult
     return results
 
 
+def _norm_store_name(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", value.lower())
+
+
+def _match_store_by_name(customer, store_name: str):
+    """Match a parsed store name (e.g. 'LOPIA CentralWorld') to a Store row
+    when the PO prints no usable store code. Compare on letters/digits only;
+    a containment match either way lets the PDF name ('LOPIA CentralWorld')
+    hit a store saved as 'CentralWorld' or 'LOPIA CentralWorld' alike."""
+    target = _norm_store_name(store_name)
+    if not target:
+        return None
+    for store in Store.objects.filter(customer=customer, is_active=True):
+        candidate = _norm_store_name(store.name)
+        if candidate and (candidate in target or target in candidate):
+            return store
+    return None
+
+
 def _ingest_single_po(po: PurchaseOrder, parser) -> IngestResult:
     try:
         parsed = parser.parse(po.source_file.path)
@@ -62,6 +82,8 @@ def _ingest_single_po(po: PurchaseOrder, parser) -> IngestResult:
     po.raw_text = parsed.raw_text
 
     store = Store.objects.filter(customer=po.customer, store_code=parsed.store_code).first()
+    if store is None and parsed.store_name:
+        store = _match_store_by_name(po.customer, parsed.store_name)
     po.store = store
     unmapped_store = store is None
 

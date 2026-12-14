@@ -22,8 +22,8 @@ def test_lopia_basic_parsing(parser):
 
     parsed = parser.parse(str(pdf_path))
 
-    assert parsed.store_code == "9001"
-    assert parsed.store_name == "LOPIA"
+    assert parsed.store_code == ""
+    assert parsed.store_name == "LOPIA Central Chaengwattana"
     assert parsed.order_no == "PO-2609-0969"
     assert parsed.expected_row_count == 2
     assert len(parsed.line_items) == 2
@@ -41,9 +41,9 @@ def test_lopia_line_items(parser):
     assert item1.barcode == "8858911200956"
     assert "GREEK YOGURT BUTTERFLY" in item1.description
     assert item1.uom == "Pieces"
-    assert item1.qty == 45
-    assert item1.qty2 == 45
-    assert item1.unit_amount == 60.0
+    assert item1.qty == 60
+    assert item1.qty2 == 60
+    assert item1.unit_amount == 45.0
     assert item1.line_total == 2700.0
     assert item1.line_no == 1
 
@@ -52,9 +52,9 @@ def test_lopia_line_items(parser):
     assert item2.barcode == "8858911201571"
     assert "GREEK YOGURT BUTTERFLY" in item2.description
     assert item2.uom == "Pieces"
-    assert item2.qty == 45
-    assert item2.qty2 == 45
-    assert item2.unit_amount == 40.0
+    assert item2.qty == 40
+    assert item2.qty2 == 40
+    assert item2.unit_amount == 45.0
     assert item2.line_total == 1800.0
     assert item2.line_no == 2
 

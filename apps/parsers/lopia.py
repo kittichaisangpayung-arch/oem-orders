@@ -16,7 +16,9 @@ from .registry import register
 
 # Header patterns
 _RE_ORDER_NO = re.compile(r"Order No\.\s*:\s*(\S+)")
-_RE_DELIVERY_ADDRESS = re.compile(r"Delivery Address\s+(.+?)\s+(?:Central|Tel:)", re.DOTALL)
+# First line after the "Delivery Address" heading is the store name
+# (e.g. "LOPIA Central Chaengwattana", "LOPIA CentralWorld").
+_RE_DELIVERY_ADDRESS = re.compile(r"Delivery Address\s*\n(.+)")
 
 # Product line pattern - Lopia format:
 # Date Barcode Description UoM DirectCost Quantity Discount Amount
@@ -88,26 +90,20 @@ class LopiaParser(BasePOParser):
         return match.group(1).strip() if match else "Unknown"
 
     def _parse_store_name(self, text: str) -> str:
-        """Extract store name from Delivery Address section"""
+        """Extract store name (first address line) from the Delivery Address section"""
         match = _RE_DELIVERY_ADDRESS.search(text)
         if match:
-            # First line of delivery address is usually the store name
-            lines = match.group(1).strip().split('\n')
-            if lines:
-                return lines[0].strip()
-        return "Unknown Store"
+            name = match.group(1).strip()
+            if name:
+                return name
+        return ""
 
     def _derive_store_code(self, store_name: str) -> str:
         """
-        Derive store code from store name.
-        For Lopia, we'll use 9001 as the base code (from customers_config.json)
+        Lopia PDFs do not print a store code — return empty string so
+        ingestion falls back to matching by store name instead.
         """
-        # Check if store name contains identifiable location
-        name_lower = store_name.lower()
-        if "chaengwattana" in name_lower or "central chaengwattana" in name_lower:
-            return "9001"
-        # Add more mappings as needed
-        return "9001"
+        return ""
 
     def _extract_strict(self, text: str) -> list[ParsedLineItem]:
         items = []
