@@ -46,21 +46,31 @@ def ingest_batch(batch: PurchaseOrderBatch, uploaded_files) -> list[IngestResult
 
 
 def _norm_store_name(value: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", value.lower())
+    # Keep Unicode word characters so Thai store names/addresses survive
+    return re.sub(r"[^\w]", "", value.lower(), flags=re.UNICODE)
 
 
-def _match_store_by_name(customer, store_name: str):
+def _match_store_by_name(customer, store_name: str, raw_text: str = ""):
     """Match a parsed store name (e.g. 'LOPIA CentralWorld') to a Store row
     when the PO prints no usable store code. Compare on letters/digits only;
     a containment match either way lets the PDF name ('LOPIA CentralWorld')
-    hit a store saved as 'CentralWorld' or 'LOPIA CentralWorld' alike."""
+    hit a store saved as 'CentralWorld' or 'LOPIA CentralWorld' alike.
+    Falls back to matching the store's delivery address inside the PO text,
+    for stores saved under a localized (e.g. Thai) name."""
     target = _norm_store_name(store_name)
-    if not target:
-        return None
-    for store in Store.objects.filter(customer=customer, is_active=True):
-        candidate = _norm_store_name(store.name)
-        if candidate and (candidate in target or target in candidate):
-            return store
+    stores = list(Store.objects.filter(customer=customer, is_active=True))
+    if target:
+        for store in stores:
+            candidate = _norm_store_name(store.name)
+            if candidate and (candidate in target or target in candidate):
+                return store
+    haystack = _norm_store_name(raw_text or "")
+    if haystack:
+        for store in stores:
+            addr = _norm_store_name(store.address or "")
+            # Skip addresses too short to be distinctive (e.g. blank/placeholder)
+            if len(addr) >= 20 and addr in haystack:
+                return store
     return None
 
 
@@ -83,7 +93,7 @@ def _ingest_single_po(po: PurchaseOrder, parser) -> IngestResult:
 
     store = Store.objects.filter(customer=po.customer, store_code=parsed.store_code).first()
     if store is None and parsed.store_name:
-        store = _match_store_by_name(po.customer, parsed.store_name)
+        store = _match_store_by_name(po.customer, parsed.store_name, parsed.raw_text)
     po.store = store
     unmapped_store = store is None
 
