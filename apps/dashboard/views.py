@@ -1959,20 +1959,31 @@ def mark_delivered(request, dn_id):
 
 @login_required
 def delete_delivery_note(request, dn_id):
-    """Delete a delivery note"""
+    """Delete a delivery note, removing it from any billing statements first"""
     if request.method != "POST":
         return redirect("dashboard:delivery_note_list")
 
     dn = get_object_or_404(DeliveryNote, pk=dn_id)
 
-    # Check if this DN is used in any invoices
-    if dn.invoice_items.exists():
-        from django.contrib import messages
-        invoices = [item.invoice.invoice_number for item in dn.invoice_items.all()]
-        messages.error(request, f"ไม่สามารถลบ Delivery Note นี้ได้ เนื่องจากถูกใช้ใน Invoice: {', '.join(invoices)}")
-        return redirect("dashboard:delivery_note_detail", dn_id=dn_id)
+    from django.db import transaction
+    from decimal import Decimal
 
-    dn.delete()
+    with transaction.atomic():
+        # Remove this DN from any billing statements and recalculate totals
+        affected_invoices = set()
+        for item in dn.invoice_items.select_related("invoice").all():
+            affected_invoices.add(item.invoice)
+            item.delete()
+
+        for invoice in affected_invoices:
+            subtotal = sum(invoice.line_items.values_list("amount", flat=True), Decimal("0"))
+            invoice.subtotal = subtotal
+            invoice.vat_amount = subtotal * (Decimal(invoice.vat_rate) / Decimal("100"))
+            invoice.grand_total = subtotal + invoice.vat_amount
+            invoice.save(update_fields=["subtotal", "vat_amount", "grand_total"])
+
+        dn.delete()
+
     from django.contrib import messages
     messages.success(request, f"ลบ Delivery Note {dn.dn_number} เรียบร้อยแล้ว")
 
